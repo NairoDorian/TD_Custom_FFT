@@ -245,7 +245,7 @@ PluginProjects/FFT/
 │   ├── AsyncAnalysis.h/.cpp <-- cook <-> worker handoff (wait-free triple buffers, wake policy, priority), TD-free
 │   ├── FFT.h / FFT.cpp   <-- the CHOP operator (API 10 entry points, cook, telemetry, Info CHOP/DAT, popup)
 │   └── Parameters.h/.cpp <-- typed parameter definitions (enum classes, single eval() per cook, grey-out states)
-├── tests/dsp_tests.cpp   <-- headless golden-vector tests (872 checks, incl. lock-free handoff stress)
+├── tests/dsp_tests.cpp   <-- headless golden-vector tests (876 checks, incl. lock-free handoff stress)
 ├── bench/bench.cpp       <-- per-stage benchmark + cook-thread simulation (--cook N, --info N, --backend fftw3|mkl, --gate)
 ├── bench/perf_baseline.json <-- baseline for the perf-regression gate (`ctest -L perf`)
 ├── bench/fftw_threads_probe.cpp <-- measures whether FFTW's built-in threading helps (it does not)
@@ -299,7 +299,7 @@ absolute paths and a `vcvars64.bat` call; they are local helpers and git-ignored
 them. Delete `build/` when changing the vendored FFTW version: `td_plugin_use_fftw3` resolves the library from
 the version tag, and a stale `CMakeCache.txt` would keep pointing at the previous one.
 
-`fft_tests` prints a check count as well as a pass/fail; the baseline is **872 checks, 0 failures** (v2.14.0, on
+`fft_tests` prints a check count as well as a pass/fail; the baseline is **875–876 checks, 0 failures** (v2.14.1: 875 without oneMKL, 876 with oneMKL; on
 the i9-13900H with oneMKL beside the tests; 871 without it). Treat the count as a signal: a refactor that removes a
 check is as suspicious as one that fails one, so compare the number, not just the exit code. The oneMKL and
 from-wisdom test branches are machine-dependent - a different total on another machine is not a regression, but a

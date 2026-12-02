@@ -48,6 +48,48 @@ below still name as history, were retired 2026-09-23; see git history.)
 
 ---
 
+## [v2.14.1] - 2026-12-02 — Live TouchDesigner 2025.33230 verification, FftBackend resolved-path fix, PluginBuilder V2.4.0 upgrade
+
+### Fixed
+- **Actual loaded DLL path reported on fallback (`PluginProjects/FFT/source/FftBackend.h`).** When `LoadLibraryExA`
+  fell back to the bare DLL name (PATH or an already-loaded module in the same TouchDesigner process), `loadBackendFrom()`
+  stored the non-existent `dir + "\\" + dllName` probe string in `out.path` (and `out.error`), so `plan_log` and the
+  Info DAT reported a path that did not exist on disk. It now queries `GetModuleFileNameA(h, ...)` so the real loaded
+  module path is always recorded.
+- **`Plugin_FFT.toe` embedded `PluginBuilder` COMP upgraded to V2.4.0.** Eliminated 60 calls/sec idle per-frame Python
+  overhead in `builder/execute_output` (`framestart=off`, `exit=on`), scoped `folder_bin` (`datemodifiedcol` + `sizecol`)
+  and `folder_source` to `CurrentBinDir` / `SourceDir` instead of scanning the entire repository, updated
+  `replicator1_callbacks` for underscore/subdirectory safety, added `PluginBuilderCore`/`ParamGen` linked DATs and the
+  `Refreshcustompars` pulse, dropped the orphaned empty `Custom` page, fixed `externaltox` to `PluginBuilder_V2.tox`,
+  and sanitized embedded `builder/settings` text offline via `TD_MCP` `toe_writer`.
+
+### Changed
+- **CI pinned to `PluginBuilder_V2` 2.4.0** (`.github/workflows/build.yml`: `PLUGIN_BUILDER_REF` bumped
+  `44df042` → `2afca8d`).
+
+### Verified
+- Build MSVC 19.52.37029 (VS 2026), CMake 4.4.4, Ninja 1.13.2, 0 warnings (`dev/ci.py --project ../Plugin_FFT/PluginProjects/FFT`).
+- `fft_tests`: **875 checks, 0 failures** in `build/ci/bin/Release` (without oneMKL; **876** with oneMKL resident; +4
+  checks verifying `loadBackend()` reports an existing on-disk module path on fallback and never a non-existent probe
+  directory).
+
+### Measured / Confirmed in TouchDesigner 2025.33230 (resolves v2.14.0 "Still open")
+All measurements taken live on Windows 11 x64 (`DISPLAY1 165 Hz`) via `TD_MCP` 1.20.0 against real `FFT.dll`:
+- **Live oneMKL fallback warning (fresh TD process, no `mkl_rt.3.dll`):**
+  - `fft_backend_live == 0`, `peak_freq_hz == 438.89 Hz` on 440 Hz oscillator (`cook_time_us = 10.5 µs`, `dsp_time_us = 61.9 µs`).
+  - Confirmed warning text: *"Warning: FFT Backend is set to oneMKL, which could not be loaded from the plugin's folder (the textport says why): this node runs on FFTW3 - same spectrum, slower FFT. Install the oneMKL component (TD_Custom_FFT-Setup.exe, or install.ps1 -OneMKL) or turn FFT Backend off."*
+  - Confirmed `fft_engine` Info DAT shows `FFTW3 (FFTW_MEASURE (from wisdom; patient upgrade pending) - 0.347800 ms, N=16384)`.
+- **Live Multi-FFT + oneMKL vs FFTW3 A/B (6 layers 1024..32768, N=32768, 3 `LayerPool` threads, 16,385 output bins, 48 kHz):**
+  - **oneMKL (`fft_backend_live = 1`):** `dsp_time_us = 198.3 µs` per 6-layer analysis (worker thread), `cook_time_us = 20.7 µs` (`param_fetch_us = 13.6 µs`), `ring_torn_drops = 0`, `layers_computed = 6`.
+  - **FFTW3 (`FFTW_PATIENT` from wisdom, AVX2 FMA):** `dsp_time_us = 364.7 µs` per 6-layer analysis (1.84× slower than oneMKL in live Multi-FFT).
+- **Live coverage warning & enable-state mirroring:**
+  - Setting `Winsamples = 64` at 48 kHz / 60 fps reported `analyzed_fraction = 0.08` and exact warning *"Only 8 % of the input audio is analysed: about 800 new samples arrive per analysis but the window reads 64..."*.
+  - Toggling `Loudness = Dbnorm`, `Eqenable`, `Ballenable`, `Multifft`, `Window = Kaiser` on `/project1/PluginBuilder` mirrored every `setParameterEnableStates` change with **0 diffs across all 51 parameters**.
+- **`Plugin_FFT.toe` live under `TD_MCP` 1.20.0:** `health('/project1')` **0 errors**, `validate_network('/project1')` **0 issues**, idle `CheckAndPrintOutput` **0 calls/sec** (down from 62/sec), `td_study.py toe --with-siblings` dumped 58 ops / 0 errors.
+- **`examples/Circular_Audio_Spectrum.toe` live at 120 fps:** all 7 `FftcustomCHOP` instances (`Fftcustom1..7`) cooked 497 frames with **0 errors, 0 warnings** (`Fftcustom1..6` `0.007–0.023 ms` cook; `Fftcustom7` Multi-FFT 6 layers `cook_time_us = 6.0 µs`, `dsp_time_us = 424.0 µs`), `/project1/out1` `1024×1024` clean.
+
+---
+
 ## [v2.14.0] - 2026-11-23 — First public release: installers, an example project, CI; the oneMKL fallback made visible
 
 ### Added

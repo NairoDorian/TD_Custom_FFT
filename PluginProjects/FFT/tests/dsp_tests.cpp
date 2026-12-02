@@ -722,6 +722,22 @@ static void test_backend_selection()
     } else {
         std::printf("  (oneMKL is not installed here - the OpenMP layer check is skipped)\n");
     }
+
+#ifdef _WIN32
+    // v2.14.1: when loadBackend falls back to the bare DLL name (PATH or an already-loaded module
+    // in this process), out.path must report the actual resolved module file from GetModuleFileNameA,
+    // never the non-existent `dir + "\\" + dllName` probe path.
+    {
+        FftBackend probe;
+        const std::string bogusDir = "C:\\nonexistent_fft_probe_dir_12345";
+        const bool ok = loadBackend(backendById(kFftw3), probe, bogusDir);
+        CHECK(ok);
+        CHECK(!probe.path.empty());
+        CHECK(probe.path.find("nonexistent_fft_probe_dir_12345") == std::string::npos);
+        CHECK(GetFileAttributesA(probe.path.c_str()) != INVALID_FILE_ATTRIBUTES);
+        if (probe.module) FreeLibrary(static_cast<HMODULE>(probe.module));
+    }
+#endif
 }
 
 // ------------------------------------------------------------------------------------------

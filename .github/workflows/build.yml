@@ -27,8 +27,8 @@ concurrency:
 
 env:
   PLUGIN_BUILDER_REPO: NairoDorian/PluginBuilder_V2
-  # PluginBuilder_V2 2.2.2. Bump deliberately: it owns the compiler flags, the deploy and the SDK headers.
-  PLUGIN_BUILDER_REF: 44df042427d116e50065d02204ea5c01df72391d
+  # PluginBuilder_V2 2.4.0. Bump deliberately: it owns the compiler flags, the deploy and the SDK headers.
+  PLUGIN_BUILDER_REF: 2afca8d50de536b751587ee4586336e2a0b9e994
 
 jobs:
   build:

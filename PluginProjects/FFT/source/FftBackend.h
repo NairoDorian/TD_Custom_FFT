@@ -552,6 +552,13 @@ inline bool loadBackendFrom(const FftBackendInfo& info, const std::string& dir,
         return false;
     }
 
+    // Query the actual module path Windows resolved: when LoadLibraryExA fell back to the bare
+    // dllName (PATH or an already-loaded module in this process), `full` does not exist on disk
+    // and logging it in plan_log / Info DAT would name a file that was never loaded.
+    char actualBuf[MAX_PATH] = {};
+    const std::string loadedPath =
+        (GetModuleFileNameA(h, actualBuf, MAX_PATH) > 0) ? std::string(actualBuf) : full;
+
     // One lookup helper, so every entry below is a single line that states the FFTW name it resolves.
     // GetProcAddress returns nullptr for a symbol the library does not export; each member is then
     // reinterpret_cast to its declared signature, which the FftApi declaration check makes type-safe.
@@ -604,13 +611,13 @@ inline bool loadBackendFrom(const FftBackendInfo& info, const std::string& dir,
         if (!api.executeR2C)  missing += " fftwf_execute_dft_r2c";
         if (!api.destroyPlan) missing += " fftwf_destroy_plan";
         FreeLibrary(h);
-        out.error = "loaded " + full + " but it does not export the FFTW3 C interface:" + missing;
+        out.error = "loaded " + loadedPath + " but it does not export the FFTW3 C interface:" + missing;
         return false;
     }
 
     out.module = h;
     out.api    = api;
-    out.path   = full;
+    out.path   = loadedPath;
     out.error.clear();
     return true;
 }
